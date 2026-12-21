@@ -1,0 +1,32 @@
+{
+  "name": "seatsync",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SeatSync: event ticketing and seat booking platform built as Node.js microservices",
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:reset": "docker compose down -v",
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:auth": "npm run dev -w @seatsync/auth",
+    "dev:gateway": "npm run dev -w @seatsync/gateway",
+    "dev:event": "npm run dev -w @seatsync/event",
+    "dev:booking": "npm run dev -w @seatsync/booking",
+    "dev:payment": "npm run dev -w @seatsync/payment",
+    "dev:notification": "npm run dev -w @seatsync/notification",
+    "dev:worker": "npm run dev -w @seatsync/worker",
+    "test": "npm test --workspaces --if-present",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "prettier": "^3.4.2"
+  }
+}
