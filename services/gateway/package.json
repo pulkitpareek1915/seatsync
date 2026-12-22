@@ -1,0 +1,20 @@
+{
+  "name": "@seatsync/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Single entry point: JWT check, rate limiting, routing (Batch 3)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "jest --runInBand --passWithNoTests"
+  },
+  "dependencies": {
+    "@seatsync/common": "0.1.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}
