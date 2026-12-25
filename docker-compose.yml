@@ -104,6 +104,9 @@ services:
       SERVICE_NAME: auth-service
       PORT: '4001'
       DATABASE_URL: postgres://seatsync:seatsync@postgres:5432/auth_db
+      # set JWT_ACCESS_SECRET in a root .env file; the fallback is for local use only
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-secret-change-me-at-least-32-chars}
+      BCRYPT_ROUNDS: '10'
     depends_on: { postgres: { condition: service_healthy } }
 
   event:

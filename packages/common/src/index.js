@@ -10,7 +10,10 @@ module.exports = {
   ...require('./http/health'),
   ...require('./http/asyncHandler'),
   ...require('./http/requestId'),
+  ...require('./http/validate'),
+  ...require('./http/auth'),
   ...require('./db/postgres'),
   ...require('./db/redis'),
   ...require('./db/mongo'),
+  ...require('./db/migrate'),
 };
