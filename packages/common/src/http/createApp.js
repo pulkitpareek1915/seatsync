@@ -6,7 +6,8 @@ const { HEADER, getOrCreateRequestId } = require('./requestId');
 const { createHealthRouter } = require('./health');
 const { notFoundHandler, errorHandler } = require('../errors');
 
-function createApp({ service, logger, checks, state, routes }) {
+// jsonBody: false for the gateway, which must pass the raw body through to the services
+function createApp({ service, logger, checks, state, routes, jsonBody = true }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // behind nginx
@@ -27,7 +28,7 @@ function createApp({ service, logger, checks, state, routes }) {
       },
     })
   );
-  app.use(express.json({ limit: '100kb' }));
+  if (jsonBody) app.use(express.json({ limit: '100kb' }));
 
   app.use(createHealthRouter({ service, checks, state }));
   if (routes) routes(app);

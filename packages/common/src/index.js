@@ -12,6 +12,7 @@ module.exports = {
   ...require('./http/requestId'),
   ...require('./http/validate'),
   ...require('./http/auth'),
+  ...require('./auth/tokenBlacklist'),
   ...require('./db/postgres'),
   ...require('./db/redis'),
   ...require('./db/mongo'),
