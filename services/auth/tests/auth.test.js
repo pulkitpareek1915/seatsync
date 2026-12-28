@@ -2,7 +2,7 @@
 
 const request = require('supertest');
 const pino = require('pino');
-const { createApp, createPgPool } = require('@seatsync/common');
+const { createApp, createPgPool, createRedis } = require('@seatsync/common');
 const { buildAuth } = require('../src/app');
 
 const config = {
@@ -15,19 +15,26 @@ const config = {
 const logger = pino({ level: 'silent' });
 
 let pg;
+let redis;
 let app;
 
 beforeAll(async () => {
   pg = createPgPool({ connectionString: process.env.TEST_DATABASE_URL, max: 5 });
-  const { routes } = await buildAuth({ pool: pg.pool, config, logger });
+  // db 15 so tests never touch the blacklist your dev gateway reads
+  redis = createRedis({ url: process.env.TEST_REDIS_URL || 'redis://localhost:6379/15' });
+  const { routes } = await buildAuth({ pool: pg.pool, redis: redis.client, config, logger });
   app = createApp({ service: 'auth-test', logger, state: { shuttingDown: false }, routes });
 });
 
 beforeEach(async () => {
   await pg.pool.query('TRUNCATE users CASCADE');
+  await redis.client.flushdb();
 });
 
-afterAll(() => pg.close());
+afterAll(async () => {
+  await pg.close();
+  await redis.close();
+});
 
 const user = { email: 'Asha@Example.com', password: 'supersecret1', name: 'Asha' };
 
@@ -138,6 +145,36 @@ describe('refresh token rotation', () => {
     const cookie = refreshCookie(reg);
     expect((await request(app).post('/auth/logout').set('cookie', cookie)).status).toBe(204);
     expect((await request(app).post('/auth/refresh').set('cookie', cookie)).status).toBe(401);
+  });
+});
+
+describe('access token blacklist', () => {
+  it('rejects the old access token right after logout', async () => {
+    const reg = await request(app).post('/auth/register').send(user);
+    const bearer = `Bearer ${reg.body.accessToken}`;
+
+    expect((await request(app).get('/auth/me').set('authorization', bearer)).status).toBe(200);
+
+    const out = await request(app)
+      .post('/auth/logout')
+      .set('authorization', bearer)
+      .set('cookie', refreshCookie(reg));
+    expect(out.status).toBe(204);
+
+    // same token, still inside its 15 minutes, now refused
+    const me = await request(app).get('/auth/me').set('authorization', bearer);
+    expect(me.status).toBe(401);
+    expect(me.body.error.message).toBe('Token revoked');
+  });
+
+  it('stores the revoked jti with a TTL no longer than the token life', async () => {
+    const reg = await request(app).post('/auth/register').send(user);
+    await request(app).post('/auth/logout').set('authorization', `Bearer ${reg.body.accessToken}`);
+
+    const [key] = await redis.client.keys('blacklist:*');
+    const ttl = await redis.client.ttl(key);
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(15 * 60);
   });
 });
 

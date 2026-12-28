@@ -13,7 +13,7 @@ const users = require('../repositories/user.repository');
 const refreshTokens = require('../repositories/refreshToken.repository');
 const { createTokenService, hashToken } = require('./token.service');
 
-function createAuthService({ pool, config, logger }) {
+function createAuthService({ pool, blacklist, config, logger }) {
   const tokens = createTokenService(config);
 
   // Compared against when the email doesn't exist, so "unknown email" and
@@ -101,16 +101,28 @@ function createAuthService({ pool, config, logger }) {
     return outcome.issued;
   }
 
-  async function logout(rawToken) {
-    if (!rawToken) return;
-    await withTransaction(pool, async (client) => {
-      const current = await refreshTokens.findByHashForUpdate(client, hashToken(rawToken));
-      if (current) await refreshTokens.revokeFamily(client, current.family_id);
-    });
+  // Kills the access token right now. Without this it would keep working
+  // until it expires (up to 15 min) because JWTs are checked by signature only.
+  async function revokeAccessToken(accessToken) {
+    const payload = tokens.decodeAccessToken(accessToken);
+    if (payload) await blacklist.revoke(payload.jti, payload.exp);
   }
 
-  async function logoutAll(userId) {
+  async function logout({ refreshToken, accessToken }) {
+    if (refreshToken) {
+      await withTransaction(pool, async (client) => {
+        const current = await refreshTokens.findByHashForUpdate(client, hashToken(refreshToken));
+        if (current) await refreshTokens.revokeFamily(client, current.family_id);
+      });
+    }
+    await revokeAccessToken(accessToken);
+  }
+
+  // other devices' access tokens still live up to 15 min: we only know the jti
+  // of the token used for this request
+  async function logoutAll(userId, accessToken) {
     await refreshTokens.revokeAllForUser(pool, userId);
+    await revokeAccessToken(accessToken);
   }
 
   async function getUser(id) {

@@ -2,7 +2,7 @@
 
 const config = require('./config');
 const { startService, createRedis } = require('@seatsync/common');
-const registerRoutes = require('./routes');
+const { buildGateway } = require('./app');
 
 startService({
   config,
@@ -10,10 +10,9 @@ startService({
     const redis = createRedis({ url: config.REDIS_URL, logger });
     onShutdown('redis', redis.close);
 
-    return {
-      checks: { redis: redis.check },
-      routes: (app) => registerRoutes(app),
-    };
+    const { routes, jsonBody } = buildGateway({ config, redis: redis.client, logger });
+
+    return { checks: { redis: redis.check }, routes, jsonBody };
   },
 }).catch((err) => {
   console.error('Failed to start gateway-service:', err);

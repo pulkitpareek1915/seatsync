@@ -5,9 +5,9 @@ const cookieParser = require('cookie-parser');
 const { asyncHandler, validate, requireAuth, requireRole } = require('@seatsync/common');
 const { registerSchema, loginSchema, changeRoleSchema } = require('../validators/auth.schemas');
 
-module.exports = function registerRoutes(app, { controller, config }) {
+module.exports = function registerRoutes(app, { controller, config, blacklist }) {
   const router = Router();
-  const auth = requireAuth({ secret: config.JWT_ACCESS_SECRET });
+  const auth = requireAuth({ secret: config.JWT_ACCESS_SECRET, isRevoked: blacklist.isRevoked });
 
   router.use(cookieParser());
 

@@ -1,19 +1,26 @@
 'use strict';
 
 const config = require('./config');
-const { startService, createPgPool } = require('@seatsync/common');
+const { startService, createPgPool, createRedis } = require('@seatsync/common');
 const { buildAuth } = require('./app');
 
 startService({
   config,
   setup: async ({ logger, onShutdown }) => {
-    const pg = createPgPool({ connectionString: config.DATABASE_URL, max: config.PG_POOL_MAX, logger });
+    const pg = createPgPool({
+      connectionString: config.DATABASE_URL,
+      max: config.PG_POOL_MAX,
+      logger,
+    });
     onShutdown('postgres', pg.close);
 
-    const { routes } = await buildAuth({ pool: pg.pool, config, logger });
+    const redis = createRedis({ url: config.REDIS_URL, logger });
+    onShutdown('redis', redis.close);
+
+    const { routes } = await buildAuth({ pool: pg.pool, redis: redis.client, config, logger });
 
     return {
-      checks: { postgres: pg.check },
+      checks: { postgres: pg.check, redis: redis.check },
       routes,
     };
   },

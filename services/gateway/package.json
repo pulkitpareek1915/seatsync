@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "jest --runInBand --passWithNoTests"
+    "test": "jest --runInBand"
   },
   "dependencies": {
     "@seatsync/common": "0.1.0",

@@ -1,5 +1,7 @@
 'use strict';
 
+const { readBearer } = require('@seatsync/common');
+
 const REFRESH_COOKIE = 'refresh_token';
 
 function createAuthController({ authService, config }) {
@@ -46,13 +48,16 @@ function createAuthController({ authService, config }) {
     },
 
     async logout(req, res) {
-      await authService.logout(req.cookies[REFRESH_COOKIE]);
+      await authService.logout({
+        refreshToken: req.cookies[REFRESH_COOKIE],
+        accessToken: readBearer(req),
+      });
       res.clearCookie(REFRESH_COOKIE, cookieOptions);
       res.status(204).end();
     },
 
     async logoutAll(req, res) {
-      await authService.logoutAll(req.user.id);
+      await authService.logoutAll(req.user.id, readBearer(req));
       res.clearCookie(REFRESH_COOKIE, cookieOptions);
       res.status(204).end();
     },

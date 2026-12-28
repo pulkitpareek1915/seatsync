@@ -19,7 +19,9 @@ FROM node:20-alpine
 ARG SERVICE
 ENV NODE_ENV=production
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+# whole /app, not just /app/node_modules: npm sometimes nests a package inside
+# services/<name>/node_modules when versions clash, and that must come along too
+COPY --from=deps /app ./
 COPY packages/common packages/common
 COPY services/${SERVICE} services/${SERVICE}
 USER node

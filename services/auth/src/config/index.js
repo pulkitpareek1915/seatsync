@@ -5,6 +5,8 @@ const { loadConfig, z } = require('@seatsync/common');
 module.exports = loadConfig({
   DATABASE_URL: z.string().url(),
   PG_POOL_MAX: z.coerce.number().int().positive().default(10),
+  // shared with the gateway: logout writes revoked tokens here, the gateway reads them
+  REDIS_URL: z.string().startsWith('redis'),
 
   // HS256 secrets shorter than 32 bytes can be brute-forced
   JWT_ACCESS_SECRET: z.string().min(32),
