@@ -39,7 +39,7 @@ function requireAuth({ secret, isRevoked, optional = false }) {
     if (isRevoked) {
       if (!payload.jti) return next(new UnauthorizedError('Invalid access token'));
       try {
-        if (await isRevoked(payload.jti)) return next(new UnauthorizedError('Token revoked'));
+        if (await isRevoked(payload)) return next(new UnauthorizedError('Token revoked'));
       } catch (err) {
         // fail closed: if we can't check the blacklist, we can't trust the token
         req.log?.error({ err }, 'blacklist check failed');

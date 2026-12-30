@@ -8,6 +8,8 @@
 module.exports = (config) => [
   { prefix: '/auth', target: config.AUTH_SERVICE_URL, auth: 'optional' },
   { prefix: '/events', target: config.EVENT_SERVICE_URL, auth: 'optional' },
+  { prefix: '/venues', target: config.EVENT_SERVICE_URL, auth: 'optional' },
+  { prefix: '/shows', target: config.EVENT_SERVICE_URL, auth: 'optional' },
   { prefix: '/bookings', target: config.BOOKING_SERVICE_URL, auth: 'required' },
   { prefix: '/payments', target: config.PAYMENT_SERVICE_URL, auth: 'required' },
 ];

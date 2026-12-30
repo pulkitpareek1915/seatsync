@@ -178,6 +178,45 @@ describe('access token blacklist', () => {
   });
 });
 
+describe('logout from all devices', () => {
+  it('kills the access tokens of every device at once', async () => {
+    await request(app).post('/auth/register').send(user);
+    const laptop = await request(app).post('/auth/login').send(user);
+    const phone = await request(app).post('/auth/login').send(user);
+
+    const out = await request(app)
+      .post('/auth/logout-all')
+      .set('authorization', `Bearer ${laptop.body.accessToken}`);
+    expect(out.status).toBe(204);
+
+    for (const device of [laptop, phone]) {
+      const me = await request(app)
+        .get('/auth/me')
+        .set('authorization', `Bearer ${device.body.accessToken}`);
+      expect(me.status).toBe(401);
+      expect(me.body.error.message).toBe('Token revoked');
+    }
+  });
+
+  it('still lets the user log in again afterwards', async () => {
+    await request(app).post('/auth/register').send(user);
+    const laptop = await request(app).post('/auth/login').send(user);
+    await request(app)
+      .post('/auth/logout-all')
+      .set('authorization', `Bearer ${laptop.body.accessToken}`);
+
+    // iat has 1-second precision: a login in the same second as logout-all
+    // would still count as "before", so wait for the next second
+    await new Promise((r) => setTimeout(r, 1100));
+
+    const again = await request(app).post('/auth/login').send(user);
+    const me = await request(app)
+      .get('/auth/me')
+      .set('authorization', `Bearer ${again.body.accessToken}`);
+    expect(me.status).toBe(200);
+  });
+});
+
 describe('roles', () => {
   it('only an admin can change roles', async () => {
     const target = await request(app).post('/auth/register').send(user);

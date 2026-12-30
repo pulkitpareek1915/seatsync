@@ -49,6 +49,7 @@ components:
         application/json: { schema: { $ref: '#/components/schemas/Error' } }
 tags:
   - name: Auth
+  - name: Events
 paths:
   /auth/register:
     post:
@@ -151,3 +152,148 @@ paths:
         '200': { description: Role changed }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Not an admin }
+  /venues:
+    post:
+      tags: [Events]
+      summary: Create a venue with its seat layout (organizer or admin)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, city, sections]
+              properties:
+                name: { type: string, example: PVR Phoenix }
+                city: { type: string, example: Pune }
+                address: { type: string }
+                sections:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name: { type: string, example: GOLD }
+                      rows: { type: array, items: { type: string }, example: [A, B] }
+                      seatsPerRow: { type: integer, example: 10 }
+      responses:
+        '201': { description: Created }
+        '403': { description: Not an organizer }
+  /venues/{id}:
+    get:
+      tags: [Events]
+      summary: A venue and its layout
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { description: Not found }
+  /events:
+    get:
+      tags: [Events]
+      summary: Published events (cached), newest first
+      parameters:
+        - { name: city, in: query, schema: { type: string, example: pune } }
+        - { name: category, in: query, schema: { type: string, enum: [movie, concert, comedy, sports, theatre, other] } }
+        - { name: q, in: query, description: Text search on title and description, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 50 } }
+        - { name: cursor, in: query, description: nextCursor from the previous page, schema: { type: string } }
+      responses:
+        '200':
+          description: OK. Header X-Cache is HIT or MISS.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+                  nextCursor: { type: string, nullable: true }
+    post:
+      tags: [Events]
+      summary: Create an event as a draft (organizer or admin)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, category]
+              properties:
+                title: { type: string, example: Interstellar Re-release }
+                description: { type: string }
+                category: { type: string, enum: [movie, concert, comedy, sports, theatre, other] }
+                language: { type: string, example: English }
+                durationMins: { type: integer, example: 169 }
+      responses:
+        '201': { description: Created (status draft) }
+        '403': { description: Not an organizer }
+  /events/{id}:
+    get:
+      tags: [Events]
+      summary: One event. Drafts are visible only to their organizer.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { description: Not found or not published }
+    patch:
+      tags: [Events]
+      summary: Edit your own event
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { title: { type: string } } }
+      responses:
+        '200': { description: Updated, cache cleared }
+        '403': { description: Not your event }
+  /events/{id}/publish:
+    post:
+      tags: [Events]
+      summary: Make your event public
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Published }
+  /events/{id}/shows:
+    get:
+      tags: [Events]
+      summary: Upcoming shows of an event
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [Events]
+      summary: Add a show (venue + time + price per section)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [venueId, startsAt, prices]
+              properties:
+                venueId: { type: string }
+                startsAt: { type: string, format: date-time }
+                prices: { type: object, example: { GOLD: 300, SILVER: 200 } }
+      responses:
+        '201': { description: Created }
+        '409': { description: Venue already has a show at that time }
+        '422': { description: Missing or unknown section price }
+  /shows/{id}/seats:
+    get:
+      tags: [Events]
+      summary: Seat map of a show (seat ids like GOLD-A7)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { description: Show not found }

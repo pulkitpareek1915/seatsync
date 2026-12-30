@@ -120,9 +120,11 @@ function createAuthService({ pool, blacklist, config, logger }) {
 
   // other devices' access tokens still live up to 15 min: we only know the jti
   // of the token used for this request
-  async function logoutAll(userId, accessToken) {
+    // the jti blacklist only knows this device's token, so we also set a
+  // per-user "revoked before now" time that kills every device's token at once
+  async function logoutAll(userId) {
     await refreshTokens.revokeAllForUser(pool, userId);
-    await revokeAccessToken(accessToken);
+    await blacklist.revokeAllForUser(userId);
   }
 
   async function getUser(id) {
@@ -131,12 +133,13 @@ function createAuthService({ pool, blacklist, config, logger }) {
     return user;
   }
 
-  async function changeRole(id, role) {
+   async function changeRole(id, role) {
     const user = await users.updateRole(pool, id, role);
     if (!user) throw new NotFoundError('User not found');
-    // old access tokens still carry the old role until they expire (max 15 min);
-    // revoking refresh tokens makes sure no NEW token is issued with it
+    // old tokens still say the old role: kill them all, the user logs in again
+    // and gets a token with the new role
     await refreshTokens.revokeAllForUser(pool, id);
+    await blacklist.revokeAllForUser(id);
     return user;
   }
 

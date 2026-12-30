@@ -57,7 +57,7 @@ function createAuthController({ authService, config }) {
     },
 
     async logoutAll(req, res) {
-      await authService.logoutAll(req.user.id, readBearer(req));
+            await authService.logoutAll(req.user.id);
       res.clearCookie(REFRESH_COOKIE, cookieOptions);
       res.status(204).end();
     },
